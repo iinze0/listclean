@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>listclean</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#222}textarea,input{width:100%;box-sizing:border-box;font:inherit;padding:.5rem;border:1px solid #bbb;border-radius:6px}textarea{min-height:140px;font-family:ui-monospace,monospace}button{font:inherit;padding:.4rem .9rem;margin:.4rem .4rem .4rem 0;border:1px solid #444;background:#fff;border-radius:6px;cursor:pointer}table{border-collapse:collapse;width:100%;margin:.6rem 0}td,th{border:1px solid #ccc;padding:.3rem .5rem;text-align:left}pre{background:#f4f4f4;padding:.7rem;border-radius:6px;white-space:pre-wrap;overflow:auto}.bad{background:#fde8e8}.ok{background:#e8f7e8}small{color:#666}@media(prefers-color-scheme:dark){body{background:#181818;color:#ddd}textarea,input,button{background:#222;color:#ddd;border-color:#666}pre{background:#252525}td,th{border-color:#444}.bad{background:#4a2222}.ok{background:#1f3a1f}small{color:#999}}</style></head><body>
+<h1>listclean</h1><p>Paste a messy list. Get names, phones, emails and dates in a clean table. Runs in your browser; nothing is uploaded.</p>
+<textarea id="in" placeholder="Jane Doe, jane@x.com, +47 912 34 567, 12/03/2025"></textarea>
+<button onclick="run()">Clean</button><button onclick="copyCsv()">Copy CSV</button>
+<div id="out"></div>
+<script>
+const RE={email:/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,date:/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4})\b/g,phone:/(?:\+\d{1,3}[\s-]?)?(?:\(\d+\)[\s-]?)?\d[\d\s-]{6,}\d/g};
+function parseLine(l){let r={name:'',phone:'',email:'',date:''};
+ const take=(k)=>{const m=l.match(RE[k]);if(m){r[k]=k==='phone'?m[0].replace(/[^\d+]/g,''):m[0];l=l.replace(m[0],' ')}};
+ take('email');take('date');take('phone');
+ r.name=l.replace(/[,;|\t]+/g,' ').replace(/\s+/g,' ').trim().replace(/\b\w/g,c=>c.toUpperCase());return r}
+function clean(t,dedupe=true){const rows=t.split(/\n/).map(s=>s.trim()).filter(Boolean).map(parseLine);const seen=new Set();
+ return dedupe?rows.filter(r=>{const k=(r.email||r.phone||r.name).toLowerCase();if(seen.has(k))return false;seen.add(k);return true}):rows}
+function toCsv(rows){const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return ['name,phone,email,date',...rows.map(r=>[r.name,r.phone,r.email,r.date].map(q).join(','))].join('\n')}
+let last=[];
+function run(){last=clean(document.getElementById('in').value);const e=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+ document.getElementById('out').innerHTML='<table><tr><th>Name</th><th>Phone</th><th>Email</th><th>Date</th></tr>'+last.map(r=>'<tr><td>'+e(r.name)+'</td><td>'+e(r.phone)+'</td><td>'+e(r.email)+'</td><td>'+e(r.date)+'</td></tr>').join('')+'</table><small>'+last.length+' unique rows</small>'}
+function copyCsv(){navigator.clipboard.writeText(toCsv(last))}
+if(typeof module!=='undefined')module.exports={clean,toCsv};
+</script></body></html>
